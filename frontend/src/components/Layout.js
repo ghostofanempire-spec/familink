@@ -127,6 +127,16 @@ export const Layout = ({ children }) => {
             <Settings className="w-5 h-5" />
             <span>Settings</span>
           </Link>
+          {user?.is_admin && (
+            <Link 
+              to="/admin" 
+              className={`sidebar-nav-item ${location.pathname === '/admin' ? 'active' : ''}`}
+              data-testid="nav-admin"
+            >
+              <Shield className="w-5 h-5" />
+              <span>Admin Panel</span>
+            </Link>
+          )}
           <button
             onClick={toggleDarkMode}
             className="sidebar-nav-item w-full"
