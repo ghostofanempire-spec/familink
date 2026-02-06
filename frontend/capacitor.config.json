@@ -1,0 +1,8 @@
+{
+  "appId": "com.familylink.app",
+  "appName": "FamilyLink",
+  "webDir": "build",
+  "server": {
+    "androidScheme": "https"
+  }
+}
