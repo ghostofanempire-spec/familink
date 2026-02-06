@@ -864,6 +864,23 @@ class FamilyLinkAPITester:
         # Birthday notifications test
         self.test_check_birthdays_today()
 
+        # ==================== ADMIN PANEL TESTS ====================
+        print("\n🛡️  Testing Admin Panel Features...")
+        
+        self.test_admin_get_users()
+        self.test_admin_make_admin()
+        self.test_admin_remove_admin()
+        self.test_admin_ban_user()
+        self.test_admin_unban_user()
+        self.test_admin_delete_user()
+
+        # ==================== PROFANITY FILTER TESTS ====================
+        print("\n🔒 Testing Profanity Filter Features...")
+        
+        self.test_profanity_filter_post_blocked()
+        self.test_profanity_filter_comment_blocked()
+        self.test_profanity_filter_message_blocked()
+
         # Print summary
         print("=" * 60)
         print(f"📊 Test Results: {self.tests_passed}/{self.tests_run} passed")
