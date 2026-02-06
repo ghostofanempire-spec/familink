@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sky Blue Theme - Default FamilyLink Theme -->
+    <color name="colorPrimary">#A7C7E7</color>
+    <color name="colorPrimaryDark">#4A6FA5</color>
+    <color name="colorAccent">#4A6FA5</color>
+    
+    <!-- Splash screen background -->
+    <color name="splash_background">#F4F8FC</color>
+</resources>
