@@ -79,6 +79,12 @@ export default function Notifications() {
         return <Star className="w-5 h-5" />;
       case 'new_event':
         return <Calendar className="w-5 h-5" />;
+      case 'birthday':
+        return <span className="text-lg">🎂</span>;
+      case 'message':
+        return <MessageCircle className="w-5 h-5" />;
+      case 'memory':
+        return <span className="text-lg">💝</span>;
       default:
         return <Bell className="w-5 h-5" />;
     }
@@ -88,6 +94,12 @@ export default function Notifications() {
     switch (type) {
       case 'new_post':
         return 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400';
+      case 'birthday':
+        return 'bg-pink-100 text-pink-600 dark:bg-pink-900/30 dark:text-pink-400';
+      case 'message':
+        return 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400';
+      case 'memory':
+        return 'bg-rose-100 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400';
       case 'comment':
         return 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400';
       case 'star':
