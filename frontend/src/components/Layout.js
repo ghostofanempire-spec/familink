@@ -183,17 +183,41 @@ export const Layout = ({ children }) => {
 
       {/* Mobile Bottom Navigation */}
       <nav className="mobile-nav glass">
-        {navItems.slice(0, 4).map((item) => (
-          <Link
-            key={item.path}
-            to={item.path}
-            className={`mobile-nav-item ${location.pathname === item.path ? 'active' : ''}`}
-            data-testid={`mobile-nav-${item.label.toLowerCase()}`}
-          >
-            <item.icon />
-            <span>{item.label}</span>
-          </Link>
-        ))}
+        <Link
+          to="/"
+          className={`mobile-nav-item ${location.pathname === '/' ? 'active' : ''}`}
+          data-testid="mobile-nav-home"
+        >
+          <Home />
+          <span>Home</span>
+        </Link>
+        <Link
+          to="/messages"
+          className={`mobile-nav-item relative ${location.pathname.startsWith('/messages') ? 'active' : ''}`}
+          data-testid="mobile-nav-messages"
+        >
+          <MessageCircle />
+          {unreadMessages > 0 && (
+            <span className="notification-badge">{unreadMessages > 9 ? '9+' : unreadMessages}</span>
+          )}
+          <span>Chat</span>
+        </Link>
+        <Link
+          to="/memories"
+          className={`mobile-nav-item ${location.pathname.startsWith('/memories') ? 'active' : ''}`}
+          data-testid="mobile-nav-memories"
+        >
+          <BookHeart />
+          <span>Memories</span>
+        </Link>
+        <Link
+          to="/calendar"
+          className={`mobile-nav-item ${location.pathname === '/calendar' ? 'active' : ''}`}
+          data-testid="mobile-nav-calendar"
+        >
+          <Calendar />
+          <span>Calendar</span>
+        </Link>
         <Link
           to="/notifications"
           className={`mobile-nav-item relative ${location.pathname === '/notifications' ? 'active' : ''}`}
