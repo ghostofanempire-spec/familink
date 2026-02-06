@@ -157,19 +157,36 @@ class FamilyLinkAPITester:
 
     def test_create_post(self):
         """Test creating a text post"""
-        # Using form data for post creation
+        # Using multipart form data for post creation
         post_data = {
             'content': 'This is a test post for the family!',
             'location': 'Test Location'
         }
         
-        success, details, data = self.make_request('POST', 'posts', post_data, expected_status=200)
+        # Make request with form data (not JSON)
+        url = f"{self.api_url}/posts"
+        headers = {}
+        if self.token:
+            headers['Authorization'] = f'Bearer {self.token}'
         
-        if success and data and 'id' in data:
-            self.post_id = data['id']
+        try:
+            response = requests.post(url, data=post_data, headers=headers)
+            success = response.status_code == 200
             
-        self.log_test("Create Post", success, details, data)
-        return success
+            try:
+                data = response.json()
+            except:
+                data = response.text
+                
+            if success and data and 'id' in data:
+                self.post_id = data['id']
+                
+            self.log_test("Create Post", success, f"Status: {response.status_code}", data)
+            return success
+            
+        except Exception as e:
+            self.log_test("Create Post", False, f"Request failed: {str(e)}", None)
+            return False
 
     def test_get_posts(self):
         """Test getting posts feed"""
