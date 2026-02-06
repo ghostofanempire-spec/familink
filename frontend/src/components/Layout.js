@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import axios from 'axios';
-import { Home, Calendar, Image, Settings, User, Bell, LogOut, Plus, Sun, Moon, Users } from 'lucide-react';
+import { Home, Calendar, Image, Settings, User, Bell, LogOut, Plus, Sun, Moon, Users, MessageCircle, BookHeart, FolderHeart } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from './ui/avatar';
 import { Button } from './ui/button';
 import {
@@ -22,10 +22,16 @@ export const Layout = ({ children }) => {
   const { darkMode, toggleDarkMode } = useTheme();
   const location = useLocation();
   const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
   useEffect(() => {
     fetchUnreadCount();
-    const interval = setInterval(fetchUnreadCount, 30000);
+    fetchUnreadMessages();
+    checkBirthdays();
+    const interval = setInterval(() => {
+      fetchUnreadCount();
+      fetchUnreadMessages();
+    }, 30000);
     return () => clearInterval(interval);
   }, []);
 
@@ -38,12 +44,30 @@ export const Layout = ({ children }) => {
     }
   };
 
+  const fetchUnreadMessages = async () => {
+    try {
+      const response = await axios.get(`${API}/messages/unread-count`);
+      setUnreadMessages(response.data.count);
+    } catch (error) {
+      console.error('Failed to fetch unread messages:', error);
+    }
+  };
+
+  const checkBirthdays = async () => {
+    try {
+      await axios.get(`${API}/birthdays/today`);
+    } catch (error) {
+      console.error('Failed to check birthdays:', error);
+    }
+  };
+
   const navItems = [
     { path: '/', icon: Home, label: 'Home' },
+    { path: '/messages', icon: MessageCircle, label: 'Messages', badge: unreadMessages },
+    { path: '/memories', icon: BookHeart, label: 'Memories' },
     { path: '/calendar', icon: Calendar, label: 'Calendar' },
-    { path: '/gallery', icon: Image, label: 'Photos' },
+    { path: '/albums', icon: FolderHeart, label: 'Albums' },
     { path: '/family', icon: Users, label: 'Family' },
-    { path: `/profile/${user?.id}`, icon: User, label: 'Profile' },
   ];
 
   const getInitials = (name) => {
