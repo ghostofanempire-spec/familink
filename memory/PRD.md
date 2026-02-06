@@ -104,6 +104,23 @@ Build a private family social media web app inspired by Facebook/MySpace, design
   - Automatic check for birthdays
   - In-app notifications on birthday day
 
+### Phase 3 (Feb 6, 2026) - SAFETY & MODERATION
+- **Profanity Filter for Minors (Under 13)**
+  - Automatically detects users under 13 based on birthday
+  - Blocks severe profanity in posts, comments, and messages
+  - Filters mild profanity with asterisks for all users
+  - Word-boundary matching to avoid false positives
+  
+- **Admin Panel** (`/admin`)
+  - User management dashboard with stats
+  - View all users with age, admin status, ban status
+  - "Under 13" badge highlighting for minors
+  - Make/Remove admin functionality
+  - Ban users with reason (prevents login)
+  - Unban users
+  - Delete users (removes all their content)
+  - Search users by name or email
+
 ### Backend API Endpoints (Full List)
 - `/api/auth/*` - Authentication (register, login, me)
 - `/api/users/*` - User management
