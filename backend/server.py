@@ -1017,6 +1017,14 @@ async def send_message(
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found")
     
+    # Apply profanity filter for minors
+    if is_minor(user):
+        if contains_profanity(content):
+            raise HTTPException(status_code=400, detail="Message contains inappropriate language")
+    
+    # Filter content for all users
+    filtered_content = filter_profanity(content)
+    
     message_id = str(uuid.uuid4())
     message = {
         "id": message_id,
@@ -1024,7 +1032,7 @@ async def send_message(
         "sender_id": user["id"],
         "sender_name": user["name"],
         "sender_picture": user.get("profile_picture"),
-        "content": content,
+        "content": filtered_content,
         "read": False,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
