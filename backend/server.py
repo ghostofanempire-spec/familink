@@ -139,7 +139,7 @@ async def register(data: UserCreate):
         raise HTTPException(status_code=400, detail="Email already registered")
     
     user_id = str(uuid.uuid4())
-    user = {
+    user_doc = {
         "id": user_id,
         "email": data.email,
         "password": hash_password(data.password),
@@ -154,13 +154,26 @@ async def register(data: UserCreate):
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     
-    await db.users.insert_one(user)
+    await db.users.insert_one(user_doc)
     
     # Mark invite code as used
     await db.invite_codes.update_one({"code": data.invite_code}, {"$set": {"used": True, "used_by": user_id}})
     
     token = create_token(user_id)
-    user_response = {k: v for k, v in user.items() if k != "password"}
+    # Create response without password and _id
+    user_response = {
+        "id": user_id,
+        "email": data.email,
+        "name": data.name,
+        "bio": None,
+        "birthday": None,
+        "location": None,
+        "profile_picture": None,
+        "theme": "sky_blue",
+        "dark_mode": False,
+        "is_admin": False,
+        "created_at": user_doc["created_at"]
+    }
     return {"token": token, "user": user_response}
 
 @api_router.post("/auth/login")
