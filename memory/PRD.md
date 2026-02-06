@@ -24,12 +24,16 @@ Build a private family social media web app inspired by Facebook/MySpace, design
    - Can view and RSVP to events
    - Can edit own profile and upload photos
    - Can switch themes and toggle dark mode
+   - Can send direct messages to family members
+   - Can create and view family memories
+   - Can organize photos in albums
 
 2. **Family Admin**
    - All standard user capabilities
    - Can create invite codes
    - Can delete any post/comment/event
    - Can manage family access
+   - Can feature memories
 
 ## Core Requirements (Static)
 
@@ -68,58 +72,88 @@ Build a private family social media web app inspired by Facebook/MySpace, design
 - [x] Invite code generation
 - [x] Moderation (delete posts/comments)
 
-## What's Been Implemented (Feb 6, 2026)
+## What's Been Implemented
 
-### Backend API Endpoints
-- `/api/auth/register` - User registration with invite code
-- `/api/auth/login` - User authentication
-- `/api/auth/me` - Get current user
-- `/api/users/*` - User management and profile updates
-- `/api/posts/*` - CRUD for posts, stars, comments
-- `/api/events/*` - Calendar events and RSVP
+### Phase 1 (Feb 6, 2026)
+- Core authentication and user management
+- Family Stream with posts, stars, comments
+- Calendar with events and birthdays
+- Photo gallery
+- Notification system
+- Theme system with 4 palettes
+
+### Phase 2 (Feb 6, 2026) - NEW FEATURES
+- **Direct Messaging**: Private 1-on-1 messaging between family members
+  - `/api/conversations` - Conversation management
+  - `/api/conversations/{id}/messages` - Send/receive messages
+  - Real-time unread count in navigation
+  
+- **Family Memories (Scrapbook/Timeline)**
+  - Categories: Special Moment, Milestone, Celebration, Travel, Family Tradition
+  - Grid and Timeline view modes
+  - Heart/like memories
+  - Admin can feature special memories
+  - Photo support for memories
+  
+- **Photo Albums**
+  - Create albums with cover photos
+  - Add/remove photos from albums
+  - Album detail view with photo grid
+  
+- **Birthday Notifications**
+  - Automatic check for birthdays
+  - In-app notifications on birthday day
+
+### Backend API Endpoints (Full List)
+- `/api/auth/*` - Authentication (register, login, me)
+- `/api/users/*` - User management
+- `/api/posts/*` - Posts, stars, comments
+- `/api/events/*` - Calendar events, RSVP
 - `/api/notifications/*` - In-app notifications
-- `/api/invite-codes` - Admin invite code management
-- `/api/gallery/*` - Photo gallery per user
+- `/api/invite-codes` - Admin invite codes
+- `/api/gallery/*` - Photo gallery
+- `/api/conversations/*` - Direct messaging
+- `/api/memories/*` - Family memories/scrapbook
+- `/api/albums/*` - Photo albums
+- `/api/birthdays/today` - Birthday checker
 
 ### Frontend Pages
-- Auth (Login/Register with tabs)
-- Feed (Family Stream with post creation)
-- Profile (View/Edit with photo gallery)
-- Calendar (Monthly view with event creation)
-- Event Detail (RSVP and attendees)
+- Auth (Login/Register)
+- Feed (Family Stream)
+- Profile (View/Edit)
+- Calendar (Monthly view)
+- Event Detail (RSVP)
 - Family (Member list)
-- Gallery (Photo browsing with lightbox)
+- Gallery (Photo browsing)
 - Notifications (Activity feed)
-- Settings (Theme selector, dark mode)
-
-### Theme Implementation
-- CSS variables for dynamic theming
-- 4 pastel palettes with dark mode variants
-- Nunito + DM Sans font pairing
-- Soft shadows and rounded corners aesthetic
+- Settings (Theme selector)
+- **Messages** (Direct messaging) - NEW
+- **Memories** (Family scrapbook) - NEW
+- **Albums** (Photo organization) - NEW
 
 ## Prioritized Backlog
 
-### P0 (Critical) - COMPLETED
+### Completed
 - [x] User authentication
 - [x] Post creation and feed
 - [x] Calendar with events
-
-### P1 (Important) - COMPLETED
 - [x] Theme system
 - [x] Photo gallery
 - [x] Notifications
+- [x] Admin moderation
+- [x] Birthday notifications
+- [x] Direct messaging
+- [x] Photo albums
+- [x] Family Memories scrapbook
 
-### P2 (Nice to Have) - PARTIAL
-- [x] Admin moderation basics
-- [ ] Birthday notifications on the day
-- [ ] Push notifications
-
-### P3 (Future)
-- [ ] Direct messaging between family members
+### Future Enhancements
+- [ ] Video uploads and playback
 - [ ] Family tree visualization
-- [ ] Recipe/memory book features
-- [ ] Video uploads
+- [ ] Recipe/cookbook feature
+- [ ] Shared shopping lists
+- [ ] Real-time chat (WebSocket)
+- [ ] Mobile push notifications
+- [ ] Export memories as PDF
 
 ## Available Invite Codes
 - JOINUS
