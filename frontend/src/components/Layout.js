@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import axios from 'axios';
-import { Home, Calendar, Image, Settings, User, Bell, LogOut, Plus, Sun, Moon, Users, MessageCircle, BookHeart, FolderHeart } from 'lucide-react';
+import { Home, Calendar, Image, Settings, User, Bell, LogOut, Plus, Sun, Moon, Users, MessageCircle, BookHeart, FolderHeart, Shield } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from './ui/avatar';
 import { Button } from './ui/button';
 import {
