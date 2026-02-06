@@ -224,7 +224,7 @@ class FamilyLinkAPITester:
 
     def test_create_event(self):
         """Test creating a calendar event"""
-        # Using form data for event creation
+        # Using multipart form data for event creation
         event_data = {
             'title': 'Test Family Event',
             'description': 'This is a test event for the family calendar',
@@ -233,13 +233,30 @@ class FamilyLinkAPITester:
             'location': 'Family Home'
         }
         
-        success, details, data = self.make_request('POST', 'events', event_data, expected_status=200)
+        # Make request with form data (not JSON)
+        url = f"{self.api_url}/events"
+        headers = {}
+        if self.token:
+            headers['Authorization'] = f'Bearer {self.token}'
         
-        if success and data and 'id' in data:
-            self.event_id = data['id']
+        try:
+            response = requests.post(url, data=event_data, headers=headers)
+            success = response.status_code == 200
             
-        self.log_test("Create Event", success, details, data)
-        return success
+            try:
+                data = response.json()
+            except:
+                data = response.text
+                
+            if success and data and 'id' in data:
+                self.event_id = data['id']
+                
+            self.log_test("Create Event", success, f"Status: {response.status_code}", data)
+            return success
+            
+        except Exception as e:
+            self.log_test("Create Event", False, f"Request failed: {str(e)}", None)
+            return False
 
     def test_get_events(self):
         """Test getting calendar events"""
