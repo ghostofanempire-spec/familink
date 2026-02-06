@@ -646,6 +646,451 @@ async def get_user_gallery(user_id: str, current_user = Depends(get_current_user
     
     return photos
 
+# ==================== PHOTO ALBUMS ====================
+
+@api_router.post("/albums")
+async def create_album(
+    name: str = Form(...),
+    description: Optional[str] = Form(None),
+    cover_photo: Optional[UploadFile] = File(None),
+    user = Depends(get_current_user)
+):
+    album_id = str(uuid.uuid4())
+    cover_url = None
+    
+    if cover_photo and cover_photo.content_type in ["image/jpeg", "image/png", "image/gif", "image/webp"]:
+        file_ext = cover_photo.filename.split(".")[-1]
+        filename = f"album_{album_id}_cover.{file_ext}"
+        file_path = UPLOAD_DIR / filename
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(cover_photo.file, buffer)
+        cover_url = f"/uploads/{filename}"
+    
+    album = {
+        "id": album_id,
+        "name": name,
+        "description": description,
+        "cover_photo": cover_url,
+        "created_by": user["id"],
+        "creator_name": user["name"],
+        "photos": [],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.albums.insert_one(album)
+    return {k: v for k, v in album.items() if k != "_id"}
+
+@api_router.get("/albums")
+async def get_albums(
+    user_id: Optional[str] = Query(None),
+    current_user = Depends(get_current_user)
+):
+    query = {}
+    if user_id:
+        query["created_by"] = user_id
+    albums = await db.albums.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return albums
+
+@api_router.get("/albums/{album_id}")
+async def get_album(album_id: str, current_user = Depends(get_current_user)):
+    album = await db.albums.find_one({"id": album_id}, {"_id": 0})
+    if not album:
+        raise HTTPException(status_code=404, detail="Album not found")
+    return album
+
+@api_router.post("/albums/{album_id}/photos")
+async def add_photos_to_album(
+    album_id: str,
+    photos: List[UploadFile] = File(...),
+    user = Depends(get_current_user)
+):
+    album = await db.albums.find_one({"id": album_id}, {"_id": 0})
+    if not album:
+        raise HTTPException(status_code=404, detail="Album not found")
+    
+    if album["created_by"] != user["id"] and not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    photo_urls = []
+    for photo in photos:
+        if photo.content_type in ["image/jpeg", "image/png", "image/gif", "image/webp"]:
+            file_ext = photo.filename.split(".")[-1]
+            filename = f"album_{album_id}_{uuid.uuid4()}.{file_ext}"
+            file_path = UPLOAD_DIR / filename
+            with open(file_path, "wb") as buffer:
+                shutil.copyfileobj(photo.file, buffer)
+            photo_urls.append({
+                "id": str(uuid.uuid4()),
+                "url": f"/uploads/{filename}",
+                "added_at": datetime.now(timezone.utc).isoformat()
+            })
+    
+    await db.albums.update_one(
+        {"id": album_id},
+        {"$push": {"photos": {"$each": photo_urls}}}
+    )
+    
+    return {"added": len(photo_urls), "photos": photo_urls}
+
+@api_router.delete("/albums/{album_id}")
+async def delete_album(album_id: str, user = Depends(get_current_user)):
+    album = await db.albums.find_one({"id": album_id}, {"_id": 0})
+    if not album:
+        raise HTTPException(status_code=404, detail="Album not found")
+    
+    if album["created_by"] != user["id"] and not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    await db.albums.delete_one({"id": album_id})
+    return {"message": "Album deleted"}
+
+@api_router.delete("/albums/{album_id}/photos/{photo_id}")
+async def remove_photo_from_album(album_id: str, photo_id: str, user = Depends(get_current_user)):
+    album = await db.albums.find_one({"id": album_id}, {"_id": 0})
+    if not album:
+        raise HTTPException(status_code=404, detail="Album not found")
+    
+    if album["created_by"] != user["id"] and not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    await db.albums.update_one(
+        {"id": album_id},
+        {"$pull": {"photos": {"id": photo_id}}}
+    )
+    return {"message": "Photo removed"}
+
+# ==================== DIRECT MESSAGES ====================
+
+@api_router.get("/conversations")
+async def get_conversations(user = Depends(get_current_user)):
+    # Get all conversations where user is a participant
+    conversations = await db.conversations.find(
+        {"participants": user["id"]},
+        {"_id": 0}
+    ).sort("last_message_at", -1).to_list(100)
+    
+    # Enrich with participant info
+    for conv in conversations:
+        other_id = [p for p in conv["participants"] if p != user["id"]][0]
+        other_user = await db.users.find_one({"id": other_id}, {"_id": 0, "id": 1, "name": 1, "profile_picture": 1})
+        conv["other_user"] = other_user
+        
+        # Get unread count for this user
+        conv["unread_count"] = await db.messages.count_documents({
+            "conversation_id": conv["id"],
+            "sender_id": {"$ne": user["id"]},
+            "read": False
+        })
+    
+    return conversations
+
+@api_router.post("/conversations")
+async def create_conversation(
+    recipient_id: str = Form(...),
+    user = Depends(get_current_user)
+):
+    if recipient_id == user["id"]:
+        raise HTTPException(status_code=400, detail="Cannot message yourself")
+    
+    # Check if conversation already exists
+    existing = await db.conversations.find_one({
+        "participants": {"$all": [user["id"], recipient_id]}
+    }, {"_id": 0})
+    
+    if existing:
+        return existing
+    
+    conv_id = str(uuid.uuid4())
+    conversation = {
+        "id": conv_id,
+        "participants": [user["id"], recipient_id],
+        "last_message": None,
+        "last_message_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.conversations.insert_one(conversation)
+    return {k: v for k, v in conversation.items() if k != "_id"}
+
+@api_router.get("/conversations/{conversation_id}/messages")
+async def get_messages(
+    conversation_id: str,
+    skip: int = Query(0),
+    limit: int = Query(50),
+    user = Depends(get_current_user)
+):
+    # Verify user is participant
+    conv = await db.conversations.find_one({"id": conversation_id, "participants": user["id"]})
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    
+    messages = await db.messages.find(
+        {"conversation_id": conversation_id},
+        {"_id": 0}
+    ).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    
+    # Mark messages as read
+    await db.messages.update_many(
+        {"conversation_id": conversation_id, "sender_id": {"$ne": user["id"]}, "read": False},
+        {"$set": {"read": True}}
+    )
+    
+    return list(reversed(messages))
+
+@api_router.post("/conversations/{conversation_id}/messages")
+async def send_message(
+    conversation_id: str,
+    content: str = Form(...),
+    user = Depends(get_current_user)
+):
+    # Verify user is participant
+    conv = await db.conversations.find_one({"id": conversation_id, "participants": user["id"]}, {"_id": 0})
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    
+    message_id = str(uuid.uuid4())
+    message = {
+        "id": message_id,
+        "conversation_id": conversation_id,
+        "sender_id": user["id"],
+        "sender_name": user["name"],
+        "sender_picture": user.get("profile_picture"),
+        "content": content,
+        "read": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.messages.insert_one(message)
+    
+    # Update conversation
+    await db.conversations.update_one(
+        {"id": conversation_id},
+        {"$set": {"last_message": content, "last_message_at": message["created_at"]}}
+    )
+    
+    # Notify recipient
+    recipient_id = [p for p in conv["participants"] if p != user["id"]][0]
+    notification = {
+        "id": str(uuid.uuid4()),
+        "user_id": recipient_id,
+        "type": "message",
+        "title": "New Message",
+        "message": f"{user['name']}: {content[:50]}{'...' if len(content) > 50 else ''}",
+        "link": f"/messages/{conversation_id}",
+        "read": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.notifications.insert_one(notification)
+    
+    return {k: v for k, v in message.items() if k != "_id"}
+
+@api_router.get("/messages/unread-count")
+async def get_messages_unread_count(user = Depends(get_current_user)):
+    # Get all user's conversations
+    convs = await db.conversations.find({"participants": user["id"]}, {"_id": 0, "id": 1}).to_list(100)
+    conv_ids = [c["id"] for c in convs]
+    
+    count = await db.messages.count_documents({
+        "conversation_id": {"$in": conv_ids},
+        "sender_id": {"$ne": user["id"]},
+        "read": False
+    })
+    return {"count": count}
+
+# ==================== FAMILY MEMORIES (HIGHLIGHTED MOMENTS) ====================
+
+@api_router.post("/memories")
+async def create_memory(
+    title: str = Form(...),
+    description: Optional[str] = Form(None),
+    date: str = Form(...),
+    category: str = Form("moment"),  # moment, milestone, celebration, travel, tradition
+    photos: List[UploadFile] = File(default=[]),
+    user = Depends(get_current_user)
+):
+    memory_id = str(uuid.uuid4())
+    photo_urls = []
+    
+    for photo in photos:
+        if photo.content_type in ["image/jpeg", "image/png", "image/gif", "image/webp"]:
+            file_ext = photo.filename.split(".")[-1]
+            filename = f"memory_{memory_id}_{uuid.uuid4()}.{file_ext}"
+            file_path = UPLOAD_DIR / filename
+            with open(file_path, "wb") as buffer:
+                shutil.copyfileobj(photo.file, buffer)
+            photo_urls.append(f"/uploads/{filename}")
+    
+    memory = {
+        "id": memory_id,
+        "title": title,
+        "description": description,
+        "date": date,
+        "category": category,
+        "photos": photo_urls,
+        "created_by": user["id"],
+        "creator_name": user["name"],
+        "hearts": [],  # Users who loved this memory
+        "featured": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.memories.insert_one(memory)
+    
+    # Notify all family members
+    all_users = await db.users.find({"id": {"$ne": user["id"]}}, {"_id": 0, "id": 1}).to_list(1000)
+    for u in all_users:
+        notification = {
+            "id": str(uuid.uuid4()),
+            "user_id": u["id"],
+            "type": "memory",
+            "title": "New Family Memory",
+            "message": f"{user['name']} added a memory: {title}",
+            "link": f"/memories/{memory_id}",
+            "read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    return {k: v for k, v in memory.items() if k != "_id"}
+
+@api_router.get("/memories")
+async def get_memories(
+    category: Optional[str] = Query(None),
+    featured: Optional[bool] = Query(None),
+    year: Optional[int] = Query(None),
+    current_user = Depends(get_current_user)
+):
+    query = {}
+    if category:
+        query["category"] = category
+    if featured is not None:
+        query["featured"] = featured
+    
+    memories = await db.memories.find(query, {"_id": 0}).sort("date", -1).to_list(200)
+    
+    # Filter by year if provided
+    if year:
+        memories = [m for m in memories if m.get("date", "").startswith(str(year))]
+    
+    return memories
+
+@api_router.get("/memories/{memory_id}")
+async def get_memory(memory_id: str, current_user = Depends(get_current_user)):
+    memory = await db.memories.find_one({"id": memory_id}, {"_id": 0})
+    if not memory:
+        raise HTTPException(status_code=404, detail="Memory not found")
+    return memory
+
+@api_router.post("/memories/{memory_id}/heart")
+async def toggle_heart_memory(memory_id: str, user = Depends(get_current_user)):
+    memory = await db.memories.find_one({"id": memory_id}, {"_id": 0})
+    if not memory:
+        raise HTTPException(status_code=404, detail="Memory not found")
+    
+    hearts = memory.get("hearts", [])
+    if user["id"] in hearts:
+        hearts.remove(user["id"])
+    else:
+        hearts.append(user["id"])
+    
+    await db.memories.update_one({"id": memory_id}, {"$set": {"hearts": hearts}})
+    return {"hearts": hearts, "count": len(hearts)}
+
+@api_router.put("/memories/{memory_id}/feature")
+async def toggle_feature_memory(memory_id: str, user = Depends(get_current_user)):
+    if not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Only admins can feature memories")
+    
+    memory = await db.memories.find_one({"id": memory_id}, {"_id": 0})
+    if not memory:
+        raise HTTPException(status_code=404, detail="Memory not found")
+    
+    new_featured = not memory.get("featured", False)
+    await db.memories.update_one({"id": memory_id}, {"$set": {"featured": new_featured}})
+    return {"featured": new_featured}
+
+@api_router.delete("/memories/{memory_id}")
+async def delete_memory(memory_id: str, user = Depends(get_current_user)):
+    memory = await db.memories.find_one({"id": memory_id}, {"_id": 0})
+    if not memory:
+        raise HTTPException(status_code=404, detail="Memory not found")
+    
+    if memory["created_by"] != user["id"] and not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    await db.memories.delete_one({"id": memory_id})
+    return {"message": "Memory deleted"}
+
+@api_router.get("/memories/timeline")
+async def get_memories_timeline(current_user = Depends(get_current_user)):
+    """Get memories organized by year for timeline view"""
+    memories = await db.memories.find({}, {"_id": 0}).sort("date", -1).to_list(500)
+    
+    # Group by year
+    timeline = {}
+    for memory in memories:
+        year = memory.get("date", "")[:4]
+        if year not in timeline:
+            timeline[year] = []
+        timeline[year].append(memory)
+    
+    return timeline
+
+# ==================== BIRTHDAY NOTIFICATIONS ====================
+
+@api_router.get("/birthdays/today")
+async def check_today_birthdays(current_user = Depends(get_current_user)):
+    """Check for birthdays today and create notifications"""
+    today = datetime.now(timezone.utc)
+    today_str = f"{today.month:02d}-{today.day:02d}"
+    
+    # Find users with birthdays today
+    users = await db.users.find({"birthday": {"$ne": None}}, {"_id": 0}).to_list(1000)
+    birthday_users = []
+    
+    for user in users:
+        if user.get("birthday"):
+            try:
+                bday = user["birthday"]
+                # Handle different date formats
+                if len(bday) == 10:  # YYYY-MM-DD
+                    bday_parts = bday.split("-")
+                    if len(bday_parts) == 3:
+                        bday_mmdd = f"{bday_parts[1]}-{bday_parts[2]}"
+                        if bday_mmdd == today_str:
+                            birthday_users.append(user)
+            except:
+                pass
+    
+    # Create notifications for all users about birthdays
+    if birthday_users:
+        all_users = await db.users.find({}, {"_id": 0, "id": 1}).to_list(1000)
+        for birthday_person in birthday_users:
+            for u in all_users:
+                if u["id"] != birthday_person["id"]:
+                    # Check if notification already sent today
+                    existing = await db.notifications.find_one({
+                        "user_id": u["id"],
+                        "type": "birthday",
+                        "message": {"$regex": birthday_person["name"]},
+                        "created_at": {"$gte": today.replace(hour=0, minute=0, second=0).isoformat()}
+                    })
+                    
+                    if not existing:
+                        notification = {
+                            "id": str(uuid.uuid4()),
+                            "user_id": u["id"],
+                            "type": "birthday",
+                            "title": "Birthday Today!",
+                            "message": f"Today is {birthday_person['name']}'s birthday! Wish them a happy birthday!",
+                            "link": f"/profile/{birthday_person['id']}",
+                            "read": False,
+                            "created_at": datetime.now(timezone.utc).isoformat()
+                        }
+                        await db.notifications.insert_one(notification)
+    
+    return {"birthday_users": [{"id": u["id"], "name": u["name"]} for u in birthday_users]}
+
 # ==================== SETUP/INIT ====================
 
 @api_router.post("/setup/init")
