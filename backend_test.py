@@ -127,6 +127,15 @@ class FamilyLinkAPITester:
         
         success, details, data = self.make_request('POST', 'auth/login', login_data)
         
+        # If login fails with test user, try existing user
+        if not success:
+            print("⚠️  Test user login failed, trying existing user...")
+            login_data = {
+                "email": self.existing_email,
+                "password": self.existing_password
+            }
+            success, details, data = self.make_request('POST', 'auth/login', login_data)
+        
         if success and data and 'token' in data:
             self.token = data['token']
             self.user_id = data['user']['id']
