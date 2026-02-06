@@ -99,11 +99,16 @@ export const Layout = ({ children }) => {
             <Link
               key={item.path}
               to={item.path}
-              className={`sidebar-nav-item ${location.pathname === item.path ? 'active' : ''}`}
+              className={`sidebar-nav-item ${location.pathname === item.path || location.pathname.startsWith(item.path + '/') ? 'active' : ''}`}
               data-testid={`nav-${item.label.toLowerCase()}`}
             >
               <item.icon className="w-5 h-5" />
               <span>{item.label}</span>
+              {item.badge > 0 && (
+                <Badge variant="destructive" className="ml-auto text-xs px-2">
+                  {item.badge}
+                </Badge>
+              )}
             </Link>
           ))}
         </nav>
