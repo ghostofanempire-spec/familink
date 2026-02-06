@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""
+FamilyLink Backend API Testing Suite
+Tests all API endpoints for the family social media app
+"""
+
+import requests
+import sys
+import json
+from datetime import datetime
+from typing import Dict, Any, Optional
+
+class FamilyLinkAPITester:
+    def __init__(self, base_url="https://familylink-12.preview.emergentagent.com"):
+        self.base_url = base_url
+        self.api_url = f"{base_url}/api"
+        self.token = None
+        self.user_id = None
+        self.tests_run = 0
+        self.tests_passed = 0
+        self.test_results = []
+        
+        # Test data
+        self.test_email = f"test_user_{datetime.now().strftime('%H%M%S')}@family.com"
+        self.test_password = "TestPass123!"
+        self.test_name = "Test User"
+        self.invite_code = "FAMILY2024"
+
+    def log_test(self, name: str, success: bool, details: str = "", response_data: Any = None):
+        """Log test result"""
+        self.tests_run += 1
+        if success:
+            self.tests_passed += 1
+            print(f"✅ {name} - PASSED")
+        else:
+            print(f"❌ {name} - FAILED: {details}")
+        
+        self.test_results.append({
+            "test": name,
+            "success": success,
+            "details": details,
+            "response_data": response_data
+        })
+
+    def make_request(self, method: str, endpoint: str, data: Dict = None, files: Dict = None, expected_status: int = 200) -> tuple:
+        """Make HTTP request with error handling"""
+        url = f"{self.api_url}/{endpoint}"
+        headers = {'Content-Type': 'application/json'}
+        
+        if self.token:
+            headers['Authorization'] = f'Bearer {self.token}'
+        
+        try:
+            if method == 'GET':
+                response = requests.get(url, headers=headers)
+            elif method == 'POST':
+                if files:
+                    # Remove Content-Type for multipart/form-data
+                    headers.pop('Content-Type', None)
+                    response = requests.post(url, data=data, files=files, headers=headers)
+                else:
+                    response = requests.post(url, json=data, headers=headers)
+            elif method == 'PUT':
+                response = requests.put(url, json=data, headers=headers)
+            elif method == 'DELETE':
+                response = requests.delete(url, headers=headers)
+            else:
+                return False, f"Unsupported method: {method}", None
+
+            success = response.status_code == expected_status
+            response_data = None
+            
+            try:
+                response_data = response.json()
+            except:
+                response_data = response.text
+
+            return success, f"Status: {response.status_code}", response_data
+
+        except Exception as e:
+            return False, f"Request failed: {str(e)}", None
+
+    def test_api_root(self):
+        """Test API root endpoint"""
+        success, details, data = self.make_request('GET', '')
+        self.log_test("API Root", success, details, data)
+        return success
+
+    def test_setup_init(self):
+        """Test setup initialization"""
+        success, details, data = self.make_request('POST', 'setup/init')
+        self.log_test("Setup Init", success, details, data)
+        return success
+
+    def test_user_registration(self):
+        """Test user registration with invite code"""
+        reg_data = {
+            "email": self.test_email,
+            "password": self.test_password,
+            "name": self.test_name,
+            "invite_code": self.invite_code
+        }
+        
+        success, details, data = self.make_request('POST', 'auth/register', reg_data, expected_status=200)
+        
+        if success and data and 'token' in data:
+            self.token = data['token']
+            self.user_id = data['user']['id']
+            
+        self.log_test("User Registration", success, details, data)
+        return success
+
+    def test_user_login(self):
+        """Test user login"""
+        login_data = {
+            "email": self.test_email,
+            "password": self.test_password
+        }
+        
+        success, details, data = self.make_request('POST', 'auth/login', login_data)
+        
+        if success and data and 'token' in data:
+            self.token = data['token']
+            self.user_id = data['user']['id']
+            
+        self.log_test("User Login", success, details, data)
+        return success
+
+    def test_get_current_user(self):
+        """Test getting current user info"""
+        success, details, data = self.make_request('GET', 'auth/me')
+        self.log_test("Get Current User", success, details, data)
+        return success
+
+    def test_update_profile(self):
+        """Test updating user profile"""
+        update_data = {
+            "name": "Updated Test User",
+            "bio": "Test bio for family member",
+            "birthday": "1990-01-15",
+            "location": "Test City, Test Country"
+        }
+        
+        success, details, data = self.make_request('PUT', 'users/me', update_data)
+        self.log_test("Update Profile", success, details, data)
+        return success
+
+    def test_get_all_users(self):
+        """Test getting all family members"""
+        success, details, data = self.make_request('GET', 'users')
+        self.log_test("Get All Users", success, details, data)
+        return success
+
+    def test_create_post(self):
+        """Test creating a text post"""
+        # Using form data for post creation
+        post_data = {
+            'content': 'This is a test post for the family!',
+            'location': 'Test Location'
+        }
+        
+        success, details, data = self.make_request('POST', 'posts', post_data, expected_status=200)
+        
+        if success and data and 'id' in data:
+            self.post_id = data['id']
+            
+        self.log_test("Create Post", success, details, data)
+        return success
+
+    def test_get_posts(self):
+        """Test getting posts feed"""
+        success, details, data = self.make_request('GET', 'posts')
+        self.log_test("Get Posts", success, details, data)
+        return success
+
+    def test_star_post(self):
+        """Test starring a post"""
+        if not hasattr(self, 'post_id'):
+            self.log_test("Star Post", False, "No post ID available")
+            return False
+            
+        success, details, data = self.make_request('POST', f'posts/{self.post_id}/star')
+        self.log_test("Star Post", success, details, data)
+        return success
+
+    def test_add_comment(self):
+        """Test adding a comment to a post"""
+        if not hasattr(self, 'post_id'):
+            self.log_test("Add Comment", False, "No post ID available")
+            return False
+            
+        comment_data = {
+            "content": "This is a test comment on the family post!"
+        }
+        
+        success, details, data = self.make_request('POST', f'posts/{self.post_id}/comments', comment_data)
+        
+        if success and data and 'id' in data:
+            self.comment_id = data['id']
+            
+        self.log_test("Add Comment", success, details, data)
+        return success
+
+    def test_create_event(self):
+        """Test creating a calendar event"""
+        # Using form data for event creation
+        event_data = {
+            'title': 'Test Family Event',
+            'description': 'This is a test event for the family calendar',
+            'date': '2024-12-25',
+            'time': '18:00',
+            'location': 'Family Home'
+        }
+        
+        success, details, data = self.make_request('POST', 'events', event_data, expected_status=200)
+        
+        if success and data and 'id' in data:
+            self.event_id = data['id']
+            
+        self.log_test("Create Event", success, details, data)
+        return success
+
+    def test_get_events(self):
+        """Test getting calendar events"""
+        success, details, data = self.make_request('GET', 'events')
+        self.log_test("Get Events", success, details, data)
+        return success
+
+    def test_rsvp_event(self):
+        """Test RSVP to an event"""
+        if not hasattr(self, 'event_id'):
+            self.log_test("RSVP Event", False, "No event ID available")
+            return False
+            
+        rsvp_data = {
+            "status": "attending"
+        }
+        
+        success, details, data = self.make_request('POST', f'events/{self.event_id}/rsvp', rsvp_data)
+        self.log_test("RSVP Event", success, details, data)
+        return success
+
+    def test_get_notifications(self):
+        """Test getting notifications"""
+        success, details, data = self.make_request('GET', 'notifications')
+        self.log_test("Get Notifications", success, details, data)
+        return success
+
+    def test_get_unread_count(self):
+        """Test getting unread notification count"""
+        success, details, data = self.make_request('GET', 'notifications/unread-count')
+        self.log_test("Get Unread Count", success, details, data)
+        return success
+
+    def test_get_user_gallery(self):
+        """Test getting user photo gallery"""
+        if not self.user_id:
+            self.log_test("Get User Gallery", False, "No user ID available")
+            return False
+            
+        success, details, data = self.make_request('GET', f'gallery/{self.user_id}')
+        self.log_test("Get User Gallery", success, details, data)
+        return success
+
+    def run_all_tests(self):
+        """Run comprehensive API test suite"""
+        print("🚀 Starting FamilyLink API Test Suite")
+        print(f"📡 Testing API at: {self.api_url}")
+        print("=" * 60)
+
+        # Basic API tests
+        self.test_api_root()
+        self.test_setup_init()
+
+        # Authentication tests
+        self.test_user_registration()
+        self.test_user_login()
+        self.test_get_current_user()
+
+        # User management tests
+        self.test_update_profile()
+        self.test_get_all_users()
+
+        # Post tests
+        self.test_create_post()
+        self.test_get_posts()
+        self.test_star_post()
+        self.test_add_comment()
+
+        # Event tests
+        self.test_create_event()
+        self.test_get_events()
+        self.test_rsvp_event()
+
+        # Notification tests
+        self.test_get_notifications()
+        self.test_get_unread_count()
+
+        # Gallery tests
+        self.test_get_user_gallery()
+
+        # Print summary
+        print("=" * 60)
+        print(f"📊 Test Results: {self.tests_passed}/{self.tests_run} passed")
+        
+        if self.tests_passed == self.tests_run:
+            print("🎉 All tests passed!")
+            return 0
+        else:
+            print("⚠️  Some tests failed. Check details above.")
+            return 1
+
+def main():
+    """Main test runner"""
+    tester = FamilyLinkAPITester()
+    return tester.run_all_tests()
+
+if __name__ == "__main__":
+    sys.exit(main())
