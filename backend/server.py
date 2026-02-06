@@ -36,37 +36,52 @@ UPLOAD_DIR.mkdir(exist_ok=True)
 # ==================== PROFANITY FILTER ====================
 # Common profanity words list (family-friendly filter)
 PROFANITY_LIST = [
-    'fuck', 'shit', 'ass', 'bitch', 'damn', 'crap', 'hell', 'bastard',
-    'dick', 'cock', 'pussy', 'cunt', 'whore', 'slut', 'fag', 'nigger',
-    'retard', 'idiot', 'stupid', 'dumb', 'hate', 'kill', 'die', 'murder',
-    'porn', 'sex', 'nude', 'naked', 'drugs', 'weed', 'cocaine', 'meth',
-    # Variations and common substitutions
-    'f*ck', 'sh*t', 'a$$', 'b!tch', 'd!ck', 'p*ssy', 'f**k', 's**t',
-    'fuk', 'fck', 'sht', 'btch', 'dck', 'azz', 'azzhole'
+    'fuck', 'shit', 'bitch', 'bastard', 'dick', 'cock', 'pussy', 'cunt', 
+    'whore', 'slut', 'fag', 'nigger', 'retard', 'porn', 'nude', 'naked',
+    'cocaine', 'meth', 'heroin',
+    # Variations
+    'f*ck', 'sh*t', 'b!tch', 'd!ck', 'p*ssy', 'f**k', 's**t',
+    'fuk', 'fck', 'sht', 'btch', 'dck', 'fking', 'fcking'
 ]
 
+# Less severe words - will be filtered but not blocked for minors
+MILD_PROFANITY = ['damn', 'crap', 'hell', 'ass', 'dumb', 'stupid', 'idiot', 'hate']
+
 def contains_profanity(text: str) -> bool:
-    """Check if text contains profanity"""
+    """Check if text contains severe profanity (for blocking minors)"""
     if not text:
         return False
     text_lower = text.lower()
-    # Remove spaces and common substitutions
-    text_normalized = re.sub(r'[\s\.\-_*!@#$%^&()]+', '', text_lower)
     
     for word in PROFANITY_LIST:
-        word_normalized = re.sub(r'[\s\.\-_*!@#$%^&()]+', '', word.lower())
-        if word_normalized in text_normalized or word.lower() in text_lower:
+        # Use word boundary matching to avoid false positives
+        pattern = r'\b' + re.escape(word) + r'\b'
+        if re.search(pattern, text_lower):
             return True
+        # Also check without spaces for l33t speak
+        word_normalized = re.sub(r'[*!@#$%^&()]', '', word)
+        if word_normalized and len(word_normalized) > 2:
+            text_normalized = re.sub(r'[*!@#$%^&()\s]', '', text_lower)
+            if word_normalized in text_normalized:
+                return True
     return False
 
 def filter_profanity(text: str) -> str:
-    """Replace profanity with asterisks"""
+    """Replace profanity with asterisks (for all users)"""
     if not text:
         return text
     result = text
+    
+    # Filter severe profanity
     for word in PROFANITY_LIST:
-        pattern = re.compile(re.escape(word), re.IGNORECASE)
+        pattern = re.compile(r'\b' + re.escape(word) + r'\b', re.IGNORECASE)
         result = pattern.sub('*' * len(word), result)
+    
+    # Filter mild profanity
+    for word in MILD_PROFANITY:
+        pattern = re.compile(r'\b' + re.escape(word) + r'\b', re.IGNORECASE)
+        result = pattern.sub('*' * len(word), result)
+    
     return result
 
 def calculate_age(birthday: str) -> int:
