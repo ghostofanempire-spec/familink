@@ -19,6 +19,7 @@ import Settings from "./pages/Settings";
 import Messages from "./pages/Messages";
 import Memories from "./pages/Memories";
 import Albums from "./pages/Albums";
+import AdminPanel from "./pages/AdminPanel";
 
 // Protected Route Component
 const ProtectedRoute = ({ children }) => {
