@@ -712,6 +712,89 @@ async def make_admin(user_id: str, user = Depends(get_current_user)):
     await db.users.update_one({"id": user_id}, {"$set": {"is_admin": True}})
     return {"message": "User is now an admin"}
 
+@api_router.post("/admin/remove-admin/{user_id}")
+async def remove_admin(user_id: str, user = Depends(get_current_user)):
+    if not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Only admins can manage admins")
+    
+    if user_id == user["id"]:
+        raise HTTPException(status_code=400, detail="Cannot remove your own admin status")
+    
+    await db.users.update_one({"id": user_id}, {"$set": {"is_admin": False}})
+    return {"message": "Admin status removed"}
+
+@api_router.post("/admin/ban-user/{user_id}")
+async def ban_user(user_id: str, reason: str = Form("Violation of community guidelines"), user = Depends(get_current_user)):
+    if not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Only admins can ban users")
+    
+    if user_id == user["id"]:
+        raise HTTPException(status_code=400, detail="Cannot ban yourself")
+    
+    target_user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not target_user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    if target_user.get("is_admin"):
+        raise HTTPException(status_code=400, detail="Cannot ban another admin")
+    
+    await db.users.update_one(
+        {"id": user_id}, 
+        {"$set": {"is_banned": True, "ban_reason": reason, "banned_at": datetime.now(timezone.utc).isoformat(), "banned_by": user["id"]}}
+    )
+    return {"message": f"User {target_user['name']} has been banned", "reason": reason}
+
+@api_router.post("/admin/unban-user/{user_id}")
+async def unban_user(user_id: str, user = Depends(get_current_user)):
+    if not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Only admins can unban users")
+    
+    await db.users.update_one(
+        {"id": user_id}, 
+        {"$set": {"is_banned": False, "ban_reason": None, "banned_at": None, "banned_by": None}}
+    )
+    return {"message": "User has been unbanned"}
+
+@api_router.delete("/admin/delete-user/{user_id}")
+async def delete_user(user_id: str, user = Depends(get_current_user)):
+    if not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Only admins can delete users")
+    
+    if user_id == user["id"]:
+        raise HTTPException(status_code=400, detail="Cannot delete yourself")
+    
+    target_user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not target_user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    if target_user.get("is_admin"):
+        raise HTTPException(status_code=400, detail="Cannot delete another admin")
+    
+    # Delete user's content
+    await db.posts.delete_many({"author_id": user_id})
+    await db.events.delete_many({"created_by": user_id})
+    await db.memories.delete_many({"created_by": user_id})
+    await db.albums.delete_many({"created_by": user_id})
+    await db.messages.delete_many({"sender_id": user_id})
+    await db.notifications.delete_many({"user_id": user_id})
+    
+    # Remove from conversations
+    await db.conversations.delete_many({"participants": user_id})
+    
+    # Delete user
+    await db.users.delete_one({"id": user_id})
+    
+    return {"message": f"User {target_user['name']} and all their content has been deleted"}
+
+@api_router.get("/admin/users")
+async def get_all_users_admin(user = Depends(get_current_user)):
+    """Get all users with admin details (including ban status)"""
+    if not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Only admins can view this")
+    
+    users = await db.users.find({}, {"_id": 0, "password": 0}).to_list(1000)
+    return users
+
 # ==================== PHOTO GALLERY ====================
 
 @api_router.get("/gallery/{user_id}")
