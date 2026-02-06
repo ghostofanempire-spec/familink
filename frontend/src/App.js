@@ -16,6 +16,9 @@ import Gallery from "./pages/Gallery";
 import Family from "./pages/Family";
 import Notifications from "./pages/Notifications";
 import Settings from "./pages/Settings";
+import Messages from "./pages/Messages";
+import Memories from "./pages/Memories";
+import Albums from "./pages/Albums";
 
 // Protected Route Component
 const ProtectedRoute = ({ children }) => {
