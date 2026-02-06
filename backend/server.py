@@ -311,6 +311,18 @@ async def create_post(
     photos: List[UploadFile] = File(default=[]),
     user = Depends(get_current_user)
 ):
+    # Apply profanity filter for minors (under 13)
+    user_is_minor = is_minor(user)
+    if user_is_minor:
+        if contains_profanity(content):
+            raise HTTPException(status_code=400, detail="Content contains inappropriate language")
+        if location and contains_profanity(location):
+            raise HTTPException(status_code=400, detail="Location contains inappropriate language")
+    
+    # Filter content for display (replace profanity with asterisks for all users)
+    filtered_content = filter_profanity(content) if content else content
+    filtered_location = filter_profanity(location) if location else location
+    
     post_id = str(uuid.uuid4())
     photo_urls = []
     
@@ -328,9 +340,9 @@ async def create_post(
         "author_id": user["id"],
         "author_name": user["name"],
         "author_picture": user.get("profile_picture"),
-        "content": content,
+        "content": filtered_content,
         "photos": photo_urls,
-        "location": location,
+        "location": filtered_location,
         "stars": [],
         "comments": [],
         "created_at": datetime.now(timezone.utc).isoformat()
