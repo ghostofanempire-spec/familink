@@ -313,6 +313,219 @@ class FamilyLinkAPITester:
         self.log_test("Get User Gallery", success, details, data)
         return success
 
+    # ==================== NEW FEATURES TESTS ====================
+    
+    def test_get_conversations(self):
+        """Test getting user conversations"""
+        success, details, data = self.make_request('GET', 'conversations')
+        self.log_test("Get Conversations", success, details, data)
+        return success
+
+    def test_create_conversation(self):
+        """Test creating a new conversation"""
+        # First get all users to find someone to message
+        users_success, _, users_data = self.make_request('GET', 'users')
+        if not users_success or not users_data:
+            self.log_test("Create Conversation", False, "Could not get users list")
+            return False
+        
+        # Find another user to message (not self)
+        other_user = None
+        for user in users_data:
+            if user['id'] != self.user_id:
+                other_user = user
+                break
+        
+        if not other_user:
+            self.log_test("Create Conversation", False, "No other users found to message")
+            return False
+        
+        # Create conversation using form data
+        url = f"{self.api_url}/conversations"
+        headers = {}
+        if self.token:
+            headers['Authorization'] = f'Bearer {self.token}'
+        
+        conv_data = {'recipient_id': other_user['id']}
+        
+        try:
+            response = requests.post(url, data=conv_data, headers=headers)
+            success = response.status_code == 200
+            
+            try:
+                data = response.json()
+            except:
+                data = response.text
+                
+            if success and data and 'id' in data:
+                self.conversation_id = data['id']
+                
+            self.log_test("Create Conversation", success, f"Status: {response.status_code}", data)
+            return success
+            
+        except Exception as e:
+            self.log_test("Create Conversation", False, f"Request failed: {str(e)}", None)
+            return False
+
+    def test_send_message(self):
+        """Test sending a message in conversation"""
+        if not hasattr(self, 'conversation_id'):
+            self.log_test("Send Message", False, "No conversation ID available")
+            return False
+        
+        # Send message using form data
+        url = f"{self.api_url}/conversations/{self.conversation_id}/messages"
+        headers = {}
+        if self.token:
+            headers['Authorization'] = f'Bearer {self.token}'
+        
+        message_data = {'content': 'Hello! This is a test message from the API test suite.'}
+        
+        try:
+            response = requests.post(url, data=message_data, headers=headers)
+            success = response.status_code == 200
+            
+            try:
+                data = response.json()
+            except:
+                data = response.text
+                
+            if success and data and 'id' in data:
+                self.message_id = data['id']
+                
+            self.log_test("Send Message", success, f"Status: {response.status_code}", data)
+            return success
+            
+        except Exception as e:
+            self.log_test("Send Message", False, f"Request failed: {str(e)}", None)
+            return False
+
+    def test_get_messages(self):
+        """Test getting messages from conversation"""
+        if not hasattr(self, 'conversation_id'):
+            self.log_test("Get Messages", False, "No conversation ID available")
+            return False
+            
+        success, details, data = self.make_request('GET', f'conversations/{self.conversation_id}/messages')
+        self.log_test("Get Messages", success, details, data)
+        return success
+
+    def test_messages_unread_count(self):
+        """Test getting unread messages count"""
+        success, details, data = self.make_request('GET', 'messages/unread-count')
+        self.log_test("Messages Unread Count", success, details, data)
+        return success
+
+    def test_create_memory(self):
+        """Test creating a family memory"""
+        # Create memory using form data
+        url = f"{self.api_url}/memories"
+        headers = {}
+        if self.token:
+            headers['Authorization'] = f'Bearer {self.token}'
+        
+        memory_data = {
+            'title': 'Test Family Memory',
+            'description': 'This is a test memory created by the API test suite',
+            'date': '2024-01-15',
+            'category': 'moment'
+        }
+        
+        try:
+            response = requests.post(url, data=memory_data, headers=headers)
+            success = response.status_code == 200
+            
+            try:
+                data = response.json()
+            except:
+                data = response.text
+                
+            if success and data and 'id' in data:
+                self.memory_id = data['id']
+                
+            self.log_test("Create Memory", success, f"Status: {response.status_code}", data)
+            return success
+            
+        except Exception as e:
+            self.log_test("Create Memory", False, f"Request failed: {str(e)}", None)
+            return False
+
+    def test_get_memories(self):
+        """Test getting family memories"""
+        success, details, data = self.make_request('GET', 'memories')
+        self.log_test("Get Memories", success, details, data)
+        return success
+
+    def test_heart_memory(self):
+        """Test hearting a memory"""
+        if not hasattr(self, 'memory_id'):
+            self.log_test("Heart Memory", False, "No memory ID available")
+            return False
+            
+        success, details, data = self.make_request('POST', f'memories/{self.memory_id}/heart')
+        self.log_test("Heart Memory", success, details, data)
+        return success
+
+    def test_memories_timeline(self):
+        """Test getting memories timeline"""
+        success, details, data = self.make_request('GET', 'memories/timeline')
+        self.log_test("Memories Timeline", success, details, data)
+        return success
+
+    def test_create_album(self):
+        """Test creating a photo album"""
+        # Create album using form data
+        url = f"{self.api_url}/albums"
+        headers = {}
+        if self.token:
+            headers['Authorization'] = f'Bearer {self.token}'
+        
+        album_data = {
+            'name': 'Test Photo Album',
+            'description': 'This is a test album created by the API test suite'
+        }
+        
+        try:
+            response = requests.post(url, data=album_data, headers=headers)
+            success = response.status_code == 200
+            
+            try:
+                data = response.json()
+            except:
+                data = response.text
+                
+            if success and data and 'id' in data:
+                self.album_id = data['id']
+                
+            self.log_test("Create Album", success, f"Status: {response.status_code}", data)
+            return success
+            
+        except Exception as e:
+            self.log_test("Create Album", False, f"Request failed: {str(e)}", None)
+            return False
+
+    def test_get_albums(self):
+        """Test getting photo albums"""
+        success, details, data = self.make_request('GET', 'albums')
+        self.log_test("Get Albums", success, details, data)
+        return success
+
+    def test_get_album_detail(self):
+        """Test getting specific album details"""
+        if not hasattr(self, 'album_id'):
+            self.log_test("Get Album Detail", False, "No album ID available")
+            return False
+            
+        success, details, data = self.make_request('GET', f'albums/{self.album_id}')
+        self.log_test("Get Album Detail", success, details, data)
+        return success
+
+    def test_check_birthdays_today(self):
+        """Test checking today's birthdays"""
+        success, details, data = self.make_request('GET', 'birthdays/today')
+        self.log_test("Check Birthdays Today", success, details, data)
+        return success
+
     def run_all_tests(self):
         """Run comprehensive API test suite"""
         print("🚀 Starting FamilyLink API Test Suite")
