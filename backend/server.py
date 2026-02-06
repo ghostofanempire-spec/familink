@@ -6,6 +6,7 @@ from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import re
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from typing import List, Optional
@@ -31,6 +32,61 @@ JWT_EXPIRATION_HOURS = 72
 # File Upload Settings
 UPLOAD_DIR = ROOT_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
+
+# ==================== PROFANITY FILTER ====================
+# Common profanity words list (family-friendly filter)
+PROFANITY_LIST = [
+    'fuck', 'shit', 'ass', 'bitch', 'damn', 'crap', 'hell', 'bastard',
+    'dick', 'cock', 'pussy', 'cunt', 'whore', 'slut', 'fag', 'nigger',
+    'retard', 'idiot', 'stupid', 'dumb', 'hate', 'kill', 'die', 'murder',
+    'porn', 'sex', 'nude', 'naked', 'drugs', 'weed', 'cocaine', 'meth',
+    # Variations and common substitutions
+    'f*ck', 'sh*t', 'a$$', 'b!tch', 'd!ck', 'p*ssy', 'f**k', 's**t',
+    'fuk', 'fck', 'sht', 'btch', 'dck', 'azz', 'azzhole'
+]
+
+def contains_profanity(text: str) -> bool:
+    """Check if text contains profanity"""
+    if not text:
+        return False
+    text_lower = text.lower()
+    # Remove spaces and common substitutions
+    text_normalized = re.sub(r'[\s\.\-_*!@#$%^&()]+', '', text_lower)
+    
+    for word in PROFANITY_LIST:
+        word_normalized = re.sub(r'[\s\.\-_*!@#$%^&()]+', '', word.lower())
+        if word_normalized in text_normalized or word.lower() in text_lower:
+            return True
+    return False
+
+def filter_profanity(text: str) -> str:
+    """Replace profanity with asterisks"""
+    if not text:
+        return text
+    result = text
+    for word in PROFANITY_LIST:
+        pattern = re.compile(re.escape(word), re.IGNORECASE)
+        result = pattern.sub('*' * len(word), result)
+    return result
+
+def calculate_age(birthday: str) -> int:
+    """Calculate age from birthday string (YYYY-MM-DD)"""
+    try:
+        birth_date = datetime.fromisoformat(birthday.replace('Z', '+00:00'))
+        today = datetime.now(timezone.utc)
+        age = today.year - birth_date.year
+        if (today.month, today.day) < (birth_date.month, birth_date.day):
+            age -= 1
+        return age
+    except:
+        return 99  # Default to adult if birthday parsing fails
+
+def is_minor(user: dict) -> bool:
+    """Check if user is under 13"""
+    birthday = user.get('birthday')
+    if not birthday:
+        return False  # If no birthday set, assume adult
+    return calculate_age(birthday) < 13
 
 # Create the main app
 app = FastAPI()
