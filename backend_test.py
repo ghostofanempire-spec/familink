@@ -20,15 +20,15 @@ class FamilyLinkAPITester:
         self.tests_passed = 0
         self.test_results = []
         
-        # Test data - use existing working user
-        self.test_email = "testuser@family.com"
-        self.test_password = "TestPass123!"
-        self.test_name = "Test User"
-        self.invite_code = "TEST2024"
+        # Test data - use provided test credentials
+        self.test_email = "emma@family.com"
+        self.test_password = "password123"
+        self.test_name = "Emma Test User"
+        self.invite_code = "FAMILY2024"
         
         # Fallback to existing user if needed
-        self.existing_email = "testuser@family.com"
-        self.existing_password = "TestPass123!"
+        self.existing_email = "emma@family.com"
+        self.existing_password = "password123"
 
     def log_test(self, name: str, success: bool, details: str = "", response_data: Any = None):
         """Log test result"""
