@@ -409,12 +409,21 @@ async def add_comment(post_id: str, data: CommentCreate, user = Depends(get_curr
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     
+    # Apply profanity filter for minors
+    content = data.content
+    if is_minor(user):
+        if contains_profanity(content):
+            raise HTTPException(status_code=400, detail="Comment contains inappropriate language")
+    
+    # Filter content for all users
+    filtered_content = filter_profanity(content)
+    
     comment = {
         "id": str(uuid.uuid4()),
         "author_id": user["id"],
         "author_name": user["name"],
         "author_picture": user.get("profile_picture"),
-        "content": data.content,
+        "content": filtered_content,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     
