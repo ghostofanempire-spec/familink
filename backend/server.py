@@ -209,6 +209,8 @@ async def register(data: UserCreate):
         "theme": "sky_blue",
         "dark_mode": False,
         "is_admin": False,
+        "is_banned": False,
+        "ban_reason": None,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     
@@ -230,6 +232,7 @@ async def register(data: UserCreate):
         "theme": "sky_blue",
         "dark_mode": False,
         "is_admin": False,
+        "is_banned": False,
         "created_at": user_doc["created_at"]
     }
     return {"token": token, "user": user_response}
@@ -239,6 +242,10 @@ async def login(data: UserLogin):
     user = await db.users.find_one({"email": data.email}, {"_id": 0})
     if not user or not verify_password(data.password, user["password"]):
         raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    # Check if user is banned
+    if user.get("is_banned"):
+        raise HTTPException(status_code=403, detail=f"Account suspended: {user.get('ban_reason', 'Contact administrator')}")
     
     token = create_token(user["id"])
     user_response = {k: v for k, v in user.items() if k != "password"}
