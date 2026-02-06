@@ -563,6 +563,30 @@ class FamilyLinkAPITester:
         # Gallery tests
         self.test_get_user_gallery()
 
+        # ==================== NEW FEATURES TESTS ====================
+        print("\n🆕 Testing New Features...")
+        
+        # Messages/Conversations tests
+        self.test_get_conversations()
+        self.test_create_conversation()
+        self.test_send_message()
+        self.test_get_messages()
+        self.test_messages_unread_count()
+
+        # Memories tests
+        self.test_create_memory()
+        self.test_get_memories()
+        self.test_heart_memory()
+        self.test_memories_timeline()
+
+        # Albums tests
+        self.test_create_album()
+        self.test_get_albums()
+        self.test_get_album_detail()
+
+        # Birthday notifications test
+        self.test_check_birthdays_today()
+
         # Print summary
         print("=" * 60)
         print(f"📊 Test Results: {self.tests_passed}/{self.tests_run} passed")
